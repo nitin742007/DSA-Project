@@ -5,7 +5,6 @@
 #define MAX_SEATS 100
 #define MAX_WAITING 100
 
-
 struct Passenger {
     int id;
     char name[50];
@@ -14,12 +13,10 @@ struct Passenger {
     char destination[50];
 };
 
-
 struct PassengerNode {
     struct Passenger p;
     struct PassengerNode *next;
 };
-
 
 struct Passenger queue[MAX_WAITING];
 
@@ -34,7 +31,13 @@ int bookedCount = 0;
 struct PassengerNode* createNode(struct Passenger p) {
     struct PassengerNode *newNode;
 
-    newNode = (struct PassengerNode*)malloc(sizeof(struct PassengerNode));
+    newNode = (struct PassengerNode*)
+              malloc(sizeof(struct PassengerNode));
+
+    if (newNode == NULL) {
+        printf("Memory allocation failed!\n");
+        return NULL;
+    }
 
     newNode->p = p;
     newNode->next = NULL;
@@ -42,14 +45,22 @@ struct PassengerNode* createNode(struct Passenger p) {
     return newNode;
 }
 
-void addBookedPassenger(struct PassengerNode **head,
-                        struct Passenger p) {
-    struct PassengerNode *newNode = createNode(p);
+
+int addBookedPassenger(struct PassengerNode **head,
+                       struct Passenger p) {
+    struct PassengerNode *newNode;
+    struct PassengerNode *temp;
+
+    newNode = createNode(p);
+
+    if (newNode == NULL) {
+        return 0;
+    }
 
     if (*head == NULL) {
         *head = newNode;
     } else {
-        struct PassengerNode *temp = *head;
+        temp = *head;
 
         while (temp->next != NULL) {
             temp = temp->next;
@@ -59,12 +70,14 @@ void addBookedPassenger(struct PassengerNode **head,
     }
 
     bookedCount++;
+
+    return 1;
 }
 
-void enqueue(struct Passenger p) {
+int enqueue(struct Passenger p) {
     if (waitingCount == MAX_WAITING) {
         printf("Waiting queue is full!\n");
-        return;
+        return 0;
     }
 
     rear = (rear + 1) % MAX_WAITING;
@@ -73,6 +86,8 @@ void enqueue(struct Passenger p) {
     waitingCount++;
 
     printf("Passenger added to waiting queue.\n");
+
+    return 1;
 }
 
 
@@ -85,11 +100,10 @@ struct Passenger dequeue() {
     return p;
 }
 
-
 void addPassenger(struct PassengerNode **head) {
     struct Passenger p;
 
-    p.id = nextID++;
+    p.id = nextID;
 
     printf("Enter passenger name: ");
     scanf("%49s", p.name);
@@ -104,17 +118,23 @@ void addPassenger(struct PassengerNode **head) {
     scanf("%49s", p.destination);
 
     if (bookedCount < MAX_SEATS) {
-        addBookedPassenger(head, p);
 
-        printf("Ticket booked successfully!\n");
-        printf("Passenger ID: %d\n", p.id);
+        if (addBookedPassenger(head, p)) {
+            printf("Ticket booked successfully!\n");
+            printf("Passenger ID: %d\n", p.id);
+
+            nextID++;
+        }
+
     } else {
-        enqueue(p);
 
-        printf("Passenger ID: %d\n", p.id);
+        if (enqueue(p)) {
+            printf("Passenger ID: %d\n", p.id);
+
+            nextID++;
+        }
     }
 }
-
 
 void displayPassengers(struct PassengerNode *head) {
     struct PassengerNode *temp = head;
@@ -139,13 +159,16 @@ void displayPassengers(struct PassengerNode *head) {
 }
 
 void searchPassenger(struct PassengerNode *head) {
-    int id, found = 0;
+    int id;
+    int found = 0;
+
     struct PassengerNode *temp = head;
 
     printf("Enter passenger ID: ");
     scanf("%d", &id);
 
     while (temp != NULL) {
+
         if (temp->p.id == id) {
             printf("Passenger found!\n");
             printf("Name: %s\n", temp->p.name);
@@ -168,33 +191,50 @@ void searchPassenger(struct PassengerNode *head) {
 
 void cancelPassenger(struct PassengerNode **head) {
     int id;
+
     struct PassengerNode *temp = *head;
     struct PassengerNode *previous = NULL;
+    struct PassengerNode *last;
 
     printf("Enter passenger ID to cancel: ");
     scanf("%d", &id);
 
     while (temp != NULL) {
-        if (temp->p.id == id) {
 
+        if (temp->p.id == id) {
             if (previous == NULL) {
                 *head = temp->next;
             } else {
                 previous->next = temp->next;
             }
 
-            free(temp);
-            bookedCount--;
-
             printf("Ticket cancelled successfully!\n");
-
             if (waitingCount > 0) {
+
                 struct Passenger p = dequeue();
 
-                addBookedPassenger(head, p);
+                temp->p = p;
+                temp->next = NULL;
+
+                if (*head == NULL) {
+                    *head = temp;
+                } else {
+                    last = *head;
+
+                    while (last->next != NULL) {
+                        last = last->next;
+                    }
+
+                    last->next = temp;
+                }
 
                 printf("Waiting passenger %s got a ticket.\n",
                        p.name);
+
+            } else {
+
+                free(temp);
+                bookedCount--;
             }
 
             return;
@@ -208,7 +248,8 @@ void cancelPassenger(struct PassengerNode **head) {
 }
 
 void displayWaitingQueue() {
-    int i, index;
+    int i;
+    int index;
 
     if (waitingCount == 0) {
         printf("Waiting queue is empty.\n");
@@ -220,6 +261,7 @@ void displayWaitingQueue() {
     index = front;
 
     for (i = 0; i < waitingCount; i++) {
+
         printf("ID: %d  Name: %s\n",
                queue[index].id,
                queue[index].name);
@@ -228,9 +270,11 @@ void displayWaitingQueue() {
     }
 }
 
+
 void sortPassengers(struct PassengerNode *head) {
     struct PassengerNode *temp;
     struct Passenger swap;
+
     int i;
 
     if (head == NULL) {
@@ -239,10 +283,13 @@ void sortPassengers(struct PassengerNode *head) {
     }
 
     for (i = 0; i < bookedCount - 1; i++) {
+
         temp = head;
 
         while (temp->next != NULL) {
+
             if (temp->p.id > temp->next->p.id) {
+
                 swap = temp->p;
                 temp->p = temp->next->p;
                 temp->next->p = swap;
@@ -253,11 +300,25 @@ void sortPassengers(struct PassengerNode *head) {
     }
 
     printf("Passengers sorted by ID.\n");
+
     displayPassengers(head);
+}
+
+
+void freeList(struct PassengerNode *head) {
+    struct PassengerNode *temp;
+
+    while (head != NULL) {
+        temp = head;
+        head = head->next;
+
+        free(temp);
+    }
 }
 
 int main() {
     struct PassengerNode *head = NULL;
+
     int choice;
 
     do {
@@ -274,6 +335,7 @@ int main() {
         scanf("%d", &choice);
 
         switch (choice) {
+
             case 1:
                 addPassenger(&head);
                 break;
@@ -300,6 +362,7 @@ int main() {
 
             case 7:
                 printf("Thank you for using the system!\n");
+                freeList(head);
                 break;
 
             default:
